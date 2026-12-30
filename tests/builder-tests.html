@@ -92,7 +92,16 @@
   ok(code().indexOf("lang:") < 0, "page language: no lang option");
   set("lang", "ml");
 
-  /* 8. net only: no view section */
+  /* 8. units and {#} labels (1.1.0) */
+  set("units", "cm");
+  var netCall = code().split('draw("netA-{q}"')[1];
+  ok(netCall.indexOf('units: "cm"') >= 0 && netCall.indexOf('lang: <span') >= 0, "units + lang in the net's code too");
+  set("la-k", "txt"); set("la-t", "a = {#} [u]");
+  ok(code().indexOf('a: "a = {#} [u]"') >= 0, "{#} [u] label in the code");
+  ok($("preview").querySelector("text[data-size=a]").textContent === "a = 7 ס״מ", "preview: " + $("preview").querySelector("text[data-size=a]").textContent);
+  set("la-k", "num"); set("units", "");
+
+  /* 9. net only: no view section */
   type("net");
   ok($("viewSec").style.display === "none" && code().indexOf("controls") < 0, "net: no view options");
   ok(Array.prototype.every.call(D.querySelectorAll("button"), function (b) { return b.type === "button"; }), "all buttons type=button");

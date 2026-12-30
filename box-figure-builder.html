@@ -19,7 +19,7 @@
   input[type=text], input[type=number], select { font: 14px Arial, sans-serif; padding: 3px 5px; border: 1px solid #b9c0cc; border-radius: 4px; }
   input.dim { width: 70px; direction: ltr; }
   input.sample { width: 56px; direction: ltr; }
-  input.lbl { width: 80px; }
+  input.lbl { width: 120px; direction: ltr; text-align: left; }
   .hint { font-size: 12px; color: #667; margin: 2px 0 4px; }
   .warn { color: #b00020; font-size: 13px; }
   #preview { background: #fff; border: 1px solid #dde2ea; border-radius: 8px; padding: 12px; min-height: 200px; }
@@ -57,7 +57,7 @@
         <option value="en">אנגלית תמיד</option>
         <option value="page">לפי שפת הדף</option>
       </select></div>
-    <div class="hint">שפת הכפתורים של המבטים. "לפי מסנן השפות" כותב בקוד את שתי השפות, ומוודל משאיר את השפה של המשתמש.</div>
+    <div class="hint">שפת הכפתורים של המבטים ושל היחידות. "לפי מסנן השפות" כותב בקוד את שתי השפות, ומוודל משאיר את השפה של המשתמש.</div>
   </section>
 
   <section>
@@ -75,7 +75,17 @@
     <div class="row"><b>ליד a</b><select id="la-k"><option value="num">המידה</option><option value="txt">טקסט</option><option value="none">בלי תווית</option></select><input class="lbl" id="la-t" type="text" value="?" hidden></div>
     <div class="row"><b>ליד b</b><select id="lb-k"><option value="num">המידה</option><option value="txt">טקסט</option><option value="none">בלי תווית</option></select><input class="lbl" id="lb-t" type="text" value="?" hidden></div>
     <div class="row"><b>ליד h</b><select id="lh-k"><option value="num">המידה</option><option value="txt">טקסט</option><option value="none">בלי תווית</option></select><input class="lbl" id="lh-t" type="text" value="x" hidden></div>
-    <div class="hint">טקסט: למשל x, ?, ‎5 ס״מ, או משתנה <bdi dir="ltr">{xa}</bdi>.</div>
+    <div class="hint">טקסט: למשל x, ?, משתנה <bdi dir="ltr">{xa}</bdi>, או טקסט עם המידה (כמו בתוויות של GeoLib):
+      <bdi dir="ltr">{#}</bdi> - המידה של הצלע, <bdi dir="ltr">{#.1}</bdi> - עם ספרה אחת אחרי הנקודה,
+      <bdi dir="ltr">[u]</bdi> - היחידות. למשל: <bdi dir="ltr">a = {#} [u]</bdi>.</div>
+    <div class="row"><b>יחידות</b>
+      <select id="units">
+        <option value="">בלי</option>
+        <option value="m">מטר - מ׳ / م</option>
+        <option value="cm">סנטימטר - ס״מ / سم</option>
+        <option value="mm">מילימטר - מ״מ / ملم</option>
+      </select></div>
+    <div class="hint">עם יחידות, "המידה" כותבת את המידה ואחריה היחידות (<bdi dir="ltr">{#} [u]</bdi>). היחידות נכתבות בשפה שנבחרה בסעיף 1.</div>
   </section>
 
   <section>
@@ -199,7 +209,11 @@ window.__bfReady = function startBuilder() {
       views: views.length ? views : ["iso"], view: $("view").value, turns: $("turns").value.toUpperCase().replace(/[^LRUD]/g, ""),
       animate: $("animate").checked, unit: Number($("unit").value) || 30, size: Number($("size").value) || 380,
       fontSize: Number($("fontSize").value) || 18, angA: Number($("angA").value), angB: Number($("angB").value),
-      depth: Number($("depth").value) || 0.78, lang: $("lang").value,
+      depth: Number($("depth").value) || 0.78, lang: $("lang").value, units: $("units").value,
+      usesUnits: !!$("units").value && DIMS.some(function (d) {
+        var k = $("l" + d + "-k").value;
+        return k === "num" || (k === "txt" && /\[u\]/.test($("l" + d + "-t").value));
+      }),
       cid: /^[A-Za-z0-9_]*$/.test($("cid").value.trim()) ? $("cid").value.trim() : "A",
       cidBad: !/^[A-Za-z0-9_]*$/.test($("cid").value.trim()), idVar: $("idVar").value.trim() || "mb", url: $("url").value.trim() || "https://lomdot.education.gov.il/mathhatab/jslibs/box-figure.js"
     };
@@ -214,6 +228,7 @@ window.__bfReady = function startBuilder() {
     DIMS.forEach(function (d) { add(d, s.pv[d], s.code[d]); });
     var lk = Object.keys(s.labels);
     if (lk.length) add("labels", s.pvLabels, "{ " + lk.map(function (k) { return k + ": " + q(s.labels[k]); }).join(", ") + " }");
+    if (s.units) add("units", s.units);
     if (s.colors) add("colors", s.colors);
     if (kind === "box") {
       if (!s.dashed) add("dashed", false);
@@ -232,8 +247,8 @@ window.__bfReady = function startBuilder() {
     }
     if (kind === "net" && s.size !== 380) add("size", s.size);
     if (s.fontSize !== 18) add("fontSize", s.fontSize);
-    /* the language: both, through Moodle's multilang filter, or one fixed language (the net has no buttons) */
-    if (kind === "box" && s.controls) {
+    /* the language (of the buttons and the units): both, through Moodle's multilang filter, or one fixed language */
+    if ((kind === "box" && s.controls) || s.usesUnits) {
       if (s.lang === "ml") add("lang", null, ML);
       else if (s.lang !== "page") add("lang", s.lang);
     }

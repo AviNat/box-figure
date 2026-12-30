@@ -1,12 +1,12 @@
 /*
- * BoxFigure 1.0.0 - a box (cuboid) drawn in 3D or as its net, in plain SVG, for Moodle questions and any page.
+ * BoxFigure 1.1.0 -a box (cuboid) drawn in 3D or as its net, in plain SVG, for Moodle questions and any page.
  *
  *   BoxFigure.draw("divId", config)   - draws into the div (an id or the element itself, e.g. a table cell);
  *                                       returns a handle: turn("L"|"R"|"U"|"D"), setView(v), reset(), getState()
  *
  * In a Moodle question (Formulas; several on one page, each with its own id):
  *   <div id="boxA-{mb}"></div>
- *   <script src="https://.../box-figure.js?v=1.0.0"></script>
+ *   <script src="https://.../box-figure.js?v=1.1.0"></script>
  *   <script>BoxFigure.draw("boxA-{mb}", { a: {a}, b: {b}, h: {h}, controls: true,
  *     lang: <span class="multilang" lang="he">"he"</span><span class="multilang" lang="ar">"ar"</span> });</script>
  *   (the builder box-figure-builder.html writes this code)
@@ -14,7 +14,11 @@
  * config (every option has a default):
  *   type      "box"        "box" (3D drawing) or "net"
  *   a, b, h   5, 3, 2      length (front edge), width / depth (side edge), height
- *   labels    the numbers  { a: "5", b: "3", h: "x" } - the text by each size; "" hides it
+ *   labels    "{#}"        { a: "a = {#} [u]", b: "?", h: "x" } - the text by each size; "" hides it. In the text
+ *                          (as in GeoLib's labels): {#} the size's value, {#.1} with 1 decimal (.0, .2 ...),
+ *                          [u] the units. A size with no label gets "{#}", or "{#} [u]" when units are set.
+ *   units     ""           "m", "cm" or "mm" - written in the label's language (he: מ׳ ס״מ מ״מ, ar: م سم ملم, en: m cm mm);
+ *                          any other text is written as it is
  *   colors    box "single", net "pairs" - "pairs": a x h faces blue, b x h pink, a x b green (the same in both types)
  *   face, edge, text       "#f2e4e0", "#8b3a1a", "#b5603c" - the colours for colors:"single"
  *   dashed    true         box: draw the hidden edges dashed
@@ -27,12 +31,12 @@
  *   view      "iso"        the first view: "iso" (3D), "front", "side", "top" (projections)
  *   turns     ""           turns before the first drawing, e.g. "RU" (L R U D)
  *   animate   true         turn smoothly (300 ms)
- *   lang      the page's   "he", "ar" or "en" - the language of the controls; in Moodle give it through the multilang
+ *   lang      the page's   "he", "ar" or "en" - the language of the controls and the units; in Moodle give it through the multilang
  *                          filter (above) - the page's lang attribute is only the fallback
  */
 (function (global) {
   "use strict";
-  var VERSION = "1.0.0";
+  var VERSION = "1.1.0";
   if (global.BoxFigure && global.BoxFigure.version === VERSION) return;
 
   var NS = "http://www.w3.org/2000/svg";
@@ -45,11 +49,28 @@
     en: { iso: "3D", front: "Front", side: "Side", top: "Top", reset: "Reset",
           L: "Turn left", R: "Turn right", U: "Turn up", D: "Turn down", views: "View" }
   };
+  /* the units (Arabic: to be checked by a teacher) */
+  var UNITS = {
+    he: { m: "מ׳", cm: "ס״מ", mm: "מ״מ" },
+    ar: { m: "م", cm: "سم", mm: "ملم" },
+    en: { m: "m", cm: "cm", mm: "mm" }
+  };
+  /* a label's text: {#} / {#.n} the size, [u] the units (pure, for tests) */
+  function labelText(tpl, value, unitName) {
+    return String(tpl).replace(/\{#(?:\.(\d+))?\}/g, function (m, d) {
+      return d !== undefined ? Number(value).toFixed(+d) : String(Math.round(value * 1000) / 1000);
+    }).replace(/\[u\]/g, unitName || "").replace(/\s+$/, "");
+  }
+  function unitName(units, lang) {
+    if (!units) return "";
+    var t = UNITS[lang] || UNITS.he;
+    return t[units] || String(units);
+  }
   var PAIRS = { ah: { fill: "#a9b9ef", edge: "#3346c9" }, bh: { fill: "#ffc2cf", edge: "#e8204a" },
                 ab: { fill: "#d3e2b6", edge: "#6b9a1f" } };
   var DEF = { type: "box", a: 5, b: 3, h: 2, labels: null, colors: null, face: "#f2e4e0", edge: "#8b3a1a", text: "#b5603c",
               dashed: true, angA: -17, angB: 43, depth: 0.78, unit: 30, size: 380, fontSize: 18, controls: false,
-              views: ["iso", "front", "side", "top"], view: "iso", turns: "", animate: true, lang: null };
+              views: ["iso", "front", "side", "top"], view: "iso", turns: "", animate: true, lang: null, units: "" };
 
   /* ---------- pure geometry (no DOM) ---------- */
   var I3 = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
@@ -147,7 +168,12 @@
     parent.appendChild(e);
     return e;
   }
-  function num(v) { return String(Math.round(v * 1000) / 1000); }
+  /* a label, always left to right ("a = 5 ס״מ"); anchor "middle" or "right" (the text ends at x) */
+  function label(svg, at, txt, anchor) {
+    at["text-anchor"] = anchor === "right" ? "end" : "middle";
+    at.direction = "ltr";
+    return el(svg, "text", at, txt);
+  }
   function pageLang() {
     var l = (document.documentElement.getAttribute("lang") || "he").slice(0, 2).toLowerCase();
     return TEXT[l] ? l : "he";
@@ -193,8 +219,8 @@
       if (px * (L.mx - L.cx) + py * (L.my - L.cy) < 0) { px = -px; py = -py; }
       var off = o.fontSize * 0.9 + Math.abs(px) * o.fontSize * 0.3 * String(texts[ax]).length;
       var col = o.colors === "pairs" ? labelColor(ax) : o.text;
-      el(svg, "text", { x: L.mx + px * off, y: L.my + py * off + o.fontSize * 0.35, "text-anchor": "middle",
-        "font-size": o.fontSize, fill: col, "data-size": "abh".charAt(ax) }, texts[ax]);
+      label(svg, { x: L.mx + px * off, y: L.my + py * off + o.fontSize * 0.35,
+        "font-size": o.fontSize, fill: col, "data-size": "abh".charAt(ax) }, texts[ax], "middle");
     });
     return fr;
   }
@@ -246,9 +272,9 @@
     rect(b, -b, a, b, col("ab"));
     rect(b, h, a, b, col("ab"));
     var tA = single ? o.text : PAIRS.ab.edge, tB = single ? o.text : PAIRS.bh.edge;
-    if (o.labels.a) el(svg, "text", { x: M + (b + a / 2) * U, y: M - 10, "text-anchor": "middle", "font-size": fs, fill: tA, "data-size": "a" }, o.labels.a);
-    if (o.labels.h) el(svg, "text", { x: M - 8, y: M + (b + h / 2) * U + fs * 0.35, "text-anchor": "end", "font-size": fs, fill: tB, "data-size": "h" }, o.labels.h);
-    if (o.labels.b) el(svg, "text", { x: M + (b + a + b / 2) * U, y: M + (b + h) * U + fs * 1.1, "text-anchor": "middle", "font-size": fs, fill: tB, "data-size": "b" }, o.labels.b);
+    if (o.labels.a) label(svg, { x: M + (b + a / 2) * U, y: M - 10, "font-size": fs, fill: tA, "data-size": "a" }, o.labels.a, "middle");
+    if (o.labels.h) label(svg, { x: M - 8, y: M + (b + h / 2) * U + fs * 0.35, "font-size": fs, fill: tB, "data-size": "h" }, o.labels.h, "right");
+    if (o.labels.b) label(svg, { x: M + (b + a + b / 2) * U, y: M + (b + h) * U + fs * 1.1, "font-size": fs, fill: tB, "data-size": "b" }, o.labels.b, "middle");
   }
 
   /* ---------- controls ---------- */
@@ -275,13 +301,13 @@
     if (!(o.a > 0 && o.b > 0 && o.h > 0)) return fail(host, "a, b and h must be positive numbers");
     if (o.type !== "box" && o.type !== "net") return fail(host, "type must be \"box\" or \"net\"");
     if (!o.colors) o.colors = o.type === "net" ? "pairs" : "single";
-    var lb = o.labels || {};
-    o.labels = { a: lb.a !== undefined ? String(lb.a) : num(o.a), b: lb.b !== undefined ? String(lb.b) : num(o.b),
-                 h: lb.h !== undefined ? String(lb.h) : num(o.h) };
+    var lang = o.lang && TEXT[o.lang] ? o.lang : pageLang(), T = TEXT[lang];
+    var lb = o.labels || {}, un = unitName(o.units, lang), dflt = o.units ? "{#} [u]" : "{#}";
+    o.labels = {};
+    ["a", "b", "h"].forEach(function (k) { o.labels[k] = labelText(lb[k] !== undefined && lb[k] !== null ? lb[k] : dflt, o[k], un); });
     o.views = (o.views || ["iso"]).filter(function (v) { return v === "iso" || v === "front" || v === "side" || v === "top"; });
     if (!o.views.length) o.views = ["iso"];
     if (o.views.indexOf(o.view) < 0) o.view = o.views[0];
-    var T = TEXT[o.lang && TEXT[o.lang] ? o.lang : pageLang()];
 
     while (host.firstChild) host.removeChild(host.firstChild);
     var wrap = document.createElement("div");
@@ -369,7 +395,8 @@
     };
   }
 
-  var api = { version: VERSION, draw: draw, _project: project, _labelEdges: labelEdges, _rot: rot, _mul: mul, _roundM: roundM };
+  var api = { version: VERSION, draw: draw, _project: project, _labelEdges: labelEdges, _rot: rot, _mul: mul, _roundM: roundM,
+              _labelText: labelText, _unitName: unitName };
   global.BoxFigure = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

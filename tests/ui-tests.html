@@ -30,7 +30,7 @@
   var h4 = BoxFigure.draw("b4", { a: 5, b: 3, h: 2, controls: true, views: ["front", "side", "top"], view: "top", animate: false });
   var bad = BoxFigure.draw("bad", { a: -1 });
 
-  ok(BoxFigure.version === "1.0.0", "version");
+  ok(BoxFigure.version === "1.1.0", "version");
   ok(q("b1", "polygon").length === 3, "iso: 3 faces");
   ok(q("b1", "line[stroke-dasharray]").length === 3, "iso: 3 hidden edges");
   ok(q("b1", "line:not([stroke-dasharray])").length === 9, "iso: 9 visible edges");
@@ -77,7 +77,21 @@
   ok(labels("b3") === "a=3,b=3,h=5", "turns:R labels");
   ok(q("b4", "button").length === 8 && h4.getState().view === "top", "views list + first view");
   ok(bad === null && document.getElementById("bad").textContent.indexOf("positive") >= 0, "bad config message in the div");
-  ok(document.getElementById("b1").getBoundingClientRect().width <= document.querySelector("td").getBoundingClientRect().width, "fits the table cell");
+  /* 1.1.0: {#} / {#.n} / [u] in the labels, units */
+  var BF = window.BoxFigure;
+  ok(BF._labelText("a = {#} [u]", 5, "ס״מ") === "a = 5 ס״מ" && BF._labelText("{#.1}", 2, "") === "2.0" && BF._labelText("{#} [u]", 3, "") === "3", "labelText");
+  ok(BF._unitName("cm", "he") === "ס״מ" && BF._unitName("mm", "ar") === "ملم" && BF._unitName("m", "en") === "m" && BF._unitName("inch", "he") === "inch", "unitName");
+  var u = document.createElement("div"); document.body.appendChild(u);
+  BF.draw(u, { a: 5, b: 3, h: 2, units: "cm", lang: "he", labels: { b: "b = {#.1} [u]", h: "x" } });
+  var ut = Array.prototype.map.call(u.querySelectorAll("text"), function (t) { return t.getAttribute("data-size") + "=" + t.textContent; }).sort().join(",");
+  ok(ut === "a=5 ס״מ,b=b = 3.0 ס״מ,h=x", "units in the box labels: " + ut);
+  ok(u.querySelector("text[data-size=a]").getAttribute("direction") === "ltr", "labels are ltr");
+  BF.draw(u, { type: "net", a: 5, b: 3, h: 2, units: "mm", lang: "ar" });
+  var hT = u.querySelector("text[data-size=h]");
+  ok(hT.textContent === "2 ملم" && hT.getAttribute("text-anchor") === "end" &&hT.getBoundingClientRect().right <= u.querySelector("rect").getBoundingClientRect().left + 1, "net: Arabic units, h label left of the net");
+  u.remove();
+
+  ok(document.getElementById("b1").getBoundingClientRect().width <=document.querySelector("td").getBoundingClientRect().width, "fits the table cell");
 
   document.getElementById("out").textContent = lines.join("\n");
   window.__result = { passed: passed, failed: failed, lines: lines };
