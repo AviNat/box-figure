@@ -19,7 +19,7 @@
   function script(c) { return c.split("<script>")[1].split("<\/script>")[0]; }
 
   /* 1. the default */
-  ok(code() === '<div id="boxA-{mb}"></div>\n<script src="box-figure.js?v=' + W.BoxFigure.version + '"><\/script>\n<script>\nBoxFigure.draw("boxA-{mb}", { a: 5, b: 6, h: 2 });\n<\/script>', "default code:\n" + code());
+  ok(code() === '<div id="boxA-{mb}"></div>\n<script src="https://lomdot.education.gov.il/mathhatab/jslibs/box-figure.js?v=' + W.BoxFigure.version + '"><\/script>\n<script>\nBoxFigure.draw("boxA-{mb}", { a: 5, b: 6, h: 2 });\n<\/script>', "default code:\n" + code());
   ok($("preview").querySelectorAll("polygon").length === 3, "preview draws the box");
 
   /* 2. Formulas variables + sample values */

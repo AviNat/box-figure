@@ -116,8 +116,8 @@
       <div class="row"><b>גודל הכתב</b><input type="number" id="fontSize" value="18" min="8" max="40" style="width:60px"></div>
       <div class="row"><b>זווית a</b><input type="number" id="angA" value="-17" style="width:60px"><b>זווית b</b><input type="number" id="angB" value="43" style="width:60px"><b>קיצור b</b><input type="number" id="depth" value="0.78" step="0.05" style="width:60px"></div>
       <div class="row"><b>משתנה המזהה</b><input type="text" id="idVar" value="mb" style="width:60px;direction:ltr;"> <span class="hint">המשתנה האקראי שנותן מזהה ייחודי בעמוד: <bdi dir="ltr">boxA-{mb}</bdi></span></div>
-      <div class="row"><b>כתובת</b><input type="text" id="url" value="box-figure.js" style="width:280px;direction:ltr;"></div>
-      <div class="hint">כתובת הספרייה. כשהיא תפורסם (lomdot או GitHub) - להחליף בכתובת המלאה. <bdi dir="ltr">?v=</bdi> מתווסף לבד.</div>
+      <div class="row"><b>כתובת</b><input type="text" id="url" value="https://lomdot.education.gov.il/mathhatab/jslibs/box-figure.js" style="width:280px;direction:ltr;"></div>
+      <div class="hint">כתובת הספרייה (lomdot). <bdi dir="ltr">?v=</bdi> מתווסף לבד, לפי גרסת הספרייה.</div>
     </details>
   </section>
 </div>
@@ -142,9 +142,26 @@
 </div>
 </main>
 
-<script src="box-figure.js"></script>
 <script>
+/* the library: the copy next to this page, else the one on lomdot (so the builder works from any folder) */
 (function () {
+  var LOMDOT = "https://lomdot.education.gov.il/mathhatab/jslibs/box-figure.js";
+  function load(src, onError) {
+    var s = document.createElement("script");
+    s.src = src;
+    s.onload = function () { if (window.BoxFigure) window.__bfReady(); else onError(); };
+    s.onerror = onError;
+    document.head.appendChild(s);
+  }
+  load("box-figure.js", function () {
+    load(LOMDOT, function () {
+      document.getElementById("preview").textContent = "לא הצלחתי לטעון את הספרייה box-figure.js (לא ליד הדף ולא מ־lomdot).";
+    });
+  });
+})();
+</script>
+<script>
+window.__bfReady = function startBuilder() {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
   var VERSION = BoxFigure.version;
@@ -184,7 +201,7 @@
       fontSize: Number($("fontSize").value) || 18, angA: Number($("angA").value), angB: Number($("angB").value),
       depth: Number($("depth").value) || 0.78, lang: $("lang").value,
       cid: /^[A-Za-z0-9_]*$/.test($("cid").value.trim()) ? $("cid").value.trim() : "A",
-      cidBad: !/^[A-Za-z0-9_]*$/.test($("cid").value.trim()), idVar: $("idVar").value.trim() || "mb", url: $("url").value.trim() || "box-figure.js"
+      cidBad: !/^[A-Za-z0-9_]*$/.test($("cid").value.trim()), idVar: $("idVar").value.trim() || "mb", url: $("url").value.trim() || "https://lomdot.education.gov.il/mathhatab/jslibs/box-figure.js"
     };
   }
 
@@ -332,7 +349,7 @@
   document.querySelectorAll("input[name=plang]").forEach(function (r) { r.addEventListener("change", update); });
   update();
   window.__builder = { read: read, snippet: snippet, update: update, shortest: shortest, prev: prev };
-})();
+};
 </script>
 </body>
 </html>
