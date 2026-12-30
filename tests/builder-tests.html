@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head><meta charset="utf-8"><title>BoxFigure builder tests</title></head>
+<body style="font-family:Arial,sans-serif;">
+<iframe id="bf" src="../box-figure-builder.html" style="width:1250px;height:900px;"></iframe>
+<iframe id="run" style="width:700px;height:600px;"></iframe>
+<pre id="out"></pre>
+<script>
+(async function () {
+  var lines = [], passed = 0, failed = 0;
+  function ok(c, m) { if (c) passed++; else failed++; lines.push((c ? "ok   " : "FAIL ") + m); }
+  var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  await new Promise(function (r) { document.getElementById("bf").addEventListener("load", r); });
+  var W = document.getElementById("bf").contentWindow, D = W.document;
+  function $(id) { return D.getElementById(id); }
+  function set(id, v) { var e = $(id); if (e.type === "checkbox") e.checked = v; else e.value = v; e.dispatchEvent(new W.Event("input", { bubbles: true })); e.dispatchEvent(new W.Event("change", { bubbles: true })); }
+  function type(v) { var r = D.querySelector("input[name=type][value=" + v + "]"); r.checked = true; r.dispatchEvent(new W.Event("change", { bubbles: true })); }
+  function code() { return $("code").textContent; }
+  function script(c) { return c.split("<script>")[1].split("<\/script>")[0]; }
+
+  /* 1. the default */
+  ok(code() === '<div id="boxA-{mb}"></div>\n<script src="box-figure.js?v=' + W.BoxFigure.version + '"><\/script>\n<script>\nBoxFigure.draw("boxA-{mb}", { a: 5, b: 6, h: 2 });\n<\/script>', "default code:\n" + code());
+  ok($("preview").querySelectorAll("polygon").length === 3, "preview draws the box");
+
+  /* 2. Formulas variables + sample values */
+  set("a", "{a}"); set("a-s", "7");
+  ok(!$("a-smp").hidden, "sample field shown for a variable");
+  ok(/a: \{a\}, b: 6/.test(code()), "variable written without quotes");
+  ok($("preview").querySelector("text[data-size=a]").textContent === "7", "preview uses the sample value");
+  set("b", "abc");
+  ok($("dimWarn").textContent.indexOf("b:") === 0, "bad size warned");
+  set("b", "6");
+
+  /* 3. labels */
+  set("lh-k", "txt"); set("lh-t", "x"); set("lb-k", "none");
+  ok(code().indexOf('labels: { b: "", h: "x" }') >= 0, "labels in code");
+  ok($("preview").querySelector("text[data-size=h]").textContent === "x" && !$("preview").querySelector("text[data-size=b]"), "labels in preview");
+  set("lh-t", "a<b");
+  ok($("codeWarn").textContent !== "", "< in a label warned");
+  set("lh-t", "x");
+  ok($("codeWarn").textContent === "", "no warning");
+
+  /* 4. controls, views, turns taken from the preview */
+  set("controls", true);
+  ok(code().indexOf("controls: true") >= 0, "controls");
+  D.querySelector("input.v[value=iso]").checked = false; D.querySelector("input.v[value=iso]").dispatchEvent(new W.Event("change", { bubbles: true }));
+  ok(code().indexOf('views: ["front", "side", "top"]') >= 0 && code().indexOf('view: "front"') >= 0, "views list, first view follows");
+  D.querySelector("input.v[value=iso]").checked = true; D.querySelector("input.v[value=iso]").dispatchEvent(new W.Event("change", { bubbles: true }));
+  set("animate", false);
+  $("preview").querySelector("[data-turn=R]").click();
+  $("preview").querySelector("[data-turn=R]").click();
+  $("preview").querySelector("[data-turn=L]").click();
+  $("preview").querySelector("[data-view=side]").click();
+  $("takeState").click();
+  ok($("turns").value === "R" && $("view").value === "side", "state taken: R + side (" + $("turns").value + ", " + $("view").value + ")");
+  ok(code().indexOf('turns: "R"') >= 0 && code().indexOf('view: "side"') >= 0, "turns and view in code");
+  ok(W.__builder.shortest("RRRR") === "" && W.__builder.shortest("LLL") === "R" && W.__builder.shortest("UUD") === "U", "shortest turns");
+  ok(code().split("\n").filter(function (l) { return l.indexOf("controls") >= 0; })[0].indexOf("  controls") === 0, "long options broken into lines");
+
+  /* 5. both, in a table */
+  type("both");
+  ok(code().indexOf('<td style="width:50%;vertical-align:middle;"><div id="boxA-{mb}">') >= 0 && code().indexOf('BoxFigure.draw("netA-{mb}", { type: "net"') >= 0, "both: table + 2 calls");
+  ok($("preview").querySelectorAll("rect").length === 6 && $("preview").querySelectorAll("polygon").length > 0, "both previews");
+  ok(!/[<>&]/.test(script(code()).replace(/<span class="multilang" lang="(he|ar)">[^<]*<\/span>/g, "")), "no < > & in the script outside the multilang spans");
+  set("idVar", "q"); set("url", "https://example.org/box-figure.js");
+  ok(code().indexOf('id="boxA-{q}"') >= 0 && code().indexOf('src="https://example.org/box-figure.js?v=') >= 0, "id variable and url");
+
+  /* 6. the code runs in a page, as Moodle would serve it */
+  set("url", "../box-figure.js");
+  var c = code().replace(/\{q\}/g, "1").replace(/\{a\}/g, "4");
+  /* Moodle's multilang filter on an Arabic page: keeps the ar span's content, drops the he span */
+  c = c.replace(/<span class="multilang" lang="he">[^<]*<\/span>/g, "").replace(/<span class="multilang" lang="ar">([^<]*)<\/span>/g, "$1");
+  var R = document.getElementById("run");
+  R.srcdoc = '<!DOCTYPE html><html lang="he"><body>' + c + '<div id="x2"></div></body></html>';
+  await new Promise(function (r) { R.addEventListener("load", r); });
+  await wait(100);
+  var RD = R.contentDocument;
+  ok(RD.querySelectorAll("#boxA-1 polygon").length > 0 && RD.querySelectorAll("#netA-1 rect").length === 6, "the copied code draws");
+  ok(RD.querySelector("#boxA-1 [data-view=top]").textContent === "علويّ", "multilang language used (ar)");
+
+  /* 7. id and language fields */
+  set("cid", "B");
+  ok(code().indexOf('id="boxB-{q}"') >= 0 && code().indexOf('draw("netB-{q}"') >= 0, "component id B");
+  set("cid", "a-b");
+  ok($("cidWarn").textContent !== "", "bad component id warned");
+  set("cid", "A");
+  ok(code().indexOf('lang: <span class="multilang" lang="he">"he"</span><span class="multilang" lang="ar">"ar"</span>') >= 0, "multilang language by default");
+  ok($("codeWarn").textContent === "", "multilang spans are not warned");
+  set("lang", "ar");
+  ok(code().indexOf('lang: "ar"') >= 0 && D.querySelector("input[name=plang]").disabled && $("preview").querySelector("[data-view=top]").textContent === "علويّ", "fixed language: code + preview");
+  set("lang", "page");
+  ok(code().indexOf("lang:") < 0, "page language: no lang option");
+  set("lang", "ml");
+
+  /* 8. net only: no view section */
+  type("net");
+  ok($("viewSec").style.display === "none" && code().indexOf("controls") < 0, "net: no view options");
+  ok(Array.prototype.every.call(D.querySelectorAll("button"), function (b) { return b.type === "button"; }), "all buttons type=button");
+
+  document.getElementById("out").textContent = lines.join("\n");
+  window.__result = { passed: passed, failed: failed, lines: lines };
+  window.__done = true;
+})();
+</script>
+</body>
+</html>

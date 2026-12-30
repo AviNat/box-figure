@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head><meta charset="utf-8"><title>BoxFigure UI tests</title></head>
+<body style="font-family:Arial,sans-serif;max-width:900px;margin:auto;">
+<h3>BoxFigure UI tests</h3>
+<form id="frm" onsubmit="window.__submitted = true; return false;">
+<table border="1" style="border-collapse:collapse;width:100%;">
+  <tr><td style="width:50%;"><div id="b1"></div></td><td><div id="n1"></div></td></tr>
+  <tr><td><div id="b2"></div></td><td><div id="b3"></div></td></tr>
+</table>
+<div id="b4"></div>
+<div id="bad"></div>
+<input type="text" name="x">
+</form>
+<pre id="out"></pre>
+<script src="../box-figure.js"></script>
+<script src="../box-figure.js"></script>
+<script>
+(async function () {
+  var lines = [], passed = 0, failed = 0;
+  function ok(c, m) { if (c) passed++; else failed++; lines.push((c ? "ok   " : "FAIL ") + m); }
+  function q(id, s) { return document.getElementById(id).querySelectorAll(s); }
+  function labels(id) { return Array.prototype.map.call(q(id, "text"), function (t) { return t.getAttribute("data-size") + "=" + t.textContent; }).sort().join(","); }
+  var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+
+  var h1 = BoxFigure.draw("b1", { a: 5, b: 6, h: 2, controls: true });
+  BoxFigure.draw("n1", { type: "net", a: 5, b: 3, h: 12 });
+  var h2 = BoxFigure.draw("b2", { a: 4, b: 3, h: 6, labels: { h: "x" }, colors: "pairs", controls: true, animate: false, lang: "ar" });
+  BoxFigure.draw(document.getElementById("b3"), { a: 3, b: 3, h: 5, turns: "R", dashed: false });
+  var h4 = BoxFigure.draw("b4", { a: 5, b: 3, h: 2, controls: true, views: ["front", "side", "top"], view: "top", animate: false });
+  var bad = BoxFigure.draw("bad", { a: -1 });
+
+  ok(BoxFigure.version === "1.0.0", "version");
+  ok(q("b1", "polygon").length === 3, "iso: 3 faces");
+  ok(q("b1", "line[stroke-dasharray]").length === 3, "iso: 3 hidden edges");
+  ok(q("b1", "line:not([stroke-dasharray])").length === 9, "iso: 9 visible edges");
+  ok(labels("b1") === "a=5,b=6,h=2", "iso labels: " + labels("b1"));
+  ok(q("b1", "button").length === 9, "controls: 5 arrows + 4 views");
+  ok(Array.prototype.every.call(document.querySelectorAll("button"), function (b) { return b.type === "button"; }), "every button type=button");
+
+  h1.setView("front");
+  ok(q("b1", "polygon").length === 1, "front: 1 face");
+  ok(labels("b1") === "a=5,h=2", "front labels a,h: " + labels("b1"));
+  h1.setView("side");
+  ok(labels("b1") === "b=6,h=2", "side labels b,h: " + labels("b1"));
+  h1.setView("top");
+  ok(labels("b1") === "a=5,b=6", "top labels a,b: " + labels("b1"));
+  h1.setView("iso");
+
+  /* animated turn */
+  h1.turn("R");
+  await wait(80);
+  ok(q("b1", "text").length === 0, "while turning: no labels");
+  await wait(400);
+  ok(labels("b1") === "a=5,b=6,h=2", "after R: 3 labels again");
+  h1.setView("front");
+  ok(labels("b1") === "b=6,h=2", "after R, front shows b x h: " + labels("b1"));
+  h1.setView("iso");
+  h1.turn("L"); await wait(450);
+  ok(JSON.stringify(h1.getState().R) === "[[1,0,0],[0,1,0],[0,0,1]]", "R then L = start");
+  h1.turn("U"); await wait(450);
+  h1.setView("front");
+  ok(labels("b1") === "a=5,b=6", "after U, front shows the top face a x b: " + labels("b1"));
+  h1.setView("iso");
+  h1.reset();
+  ok(JSON.stringify(h1.getState().R) === "[[1,0,0],[0,1,0],[0,0,1]]" , "reset");
+
+  /* clicks on every button: nothing submits */
+  Array.prototype.forEach.call(document.querySelectorAll("#b2 button, #b4 button"), function (b) { b.click(); });
+  ok(!window.__submitted, "no button submits the form");
+
+  ok(q("n1", "rect").length === 6, "net: 6 faces");
+  ok(labels("n1") === "a=5,b=3,h=12", "net labels");
+  ok(labels("b2").indexOf("h=x") >= 0, "label text x");
+  ok(q("b2", "[data-view=iso]")[0].textContent === "3D" && q("b2", "[data-view=top]")[0].textContent === "علويّ", "Arabic buttons");
+  ok(q("b3", "line[stroke-dasharray]").length === 0, "dashed:false");
+  ok(labels("b3") === "a=3,b=3,h=5", "turns:R labels");
+  ok(q("b4", "button").length === 8 && h4.getState().view === "top", "views list + first view");
+  ok(bad === null && document.getElementById("bad").textContent.indexOf("positive") >= 0, "bad config message in the div");
+  ok(document.getElementById("b1").getBoundingClientRect().width <= document.querySelector("td").getBoundingClientRect().width, "fits the table cell");
+
+  document.getElementById("out").textContent = lines.join("\n");
+  window.__result = { passed: passed, failed: failed, lines: lines };
+  window.__done = true;
+})();
+</script>
+</body>
+</html>

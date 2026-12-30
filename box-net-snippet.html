@@ -1,0 +1,60 @@
+<div class="boxnet" style="margin:10px auto;">
+<script>
+(function () {
+  /* ===== the box: length a, width b, height h. Formulas variables are fine: a: {a} ===== */
+  var dims = { a: 5, b: 3, h: 12 };
+
+  /* ===== the labels: a above the top face, h left of the net, b under the second side face.
+     "" hides a label. Any text: "{a}", "x", "?" ===== */
+  var lbl = { a: "5", b: "3", h: "12" };
+
+  /* ===== look: size of the longer side of the net in px, colours (fill, edge) of each pair of faces ===== */
+  var opt = { size: 380,
+    ah: { fill: "#a9b9ef", edge: "#3346c9" },   /* the faces a x h */
+    bh: { fill: "#ffc2cf", edge: "#e8204a" },   /* the faces b x h */
+    ab: { fill: "#d3e2b6", edge: "#6b9a1f" },   /* the faces a x b (top and bottom) */
+    textA: "#5f9a00", textB: "#ff0033", textH: "#ff0033" };
+
+  /* ===== no need to change anything below ===== */
+  var box = document.currentScript.parentNode;
+  var a = dims.a, b = dims.b, h = dims.h;
+  var U = opt.size / Math.max(2 * a + 2 * b, h + 2 * b);
+  var M = 40;
+  var W = (2 * a + 2 * b) * U + 2 * M, H = (h + 2 * b) * U + 2 * M;
+  var NS = "http://www.w3.org/2000/svg";
+  var svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+  svg.setAttribute("width", Math.round(W));
+  svg.setAttribute("style", "max-width:100%;height:auto;display:block;margin:auto;");
+  svg.setAttribute("direction", "ltr");
+  svg.setAttribute("font-family", "Arial, Helvetica, sans-serif");
+  function el(name, at, s) {
+    var e = document.createElementNS(NS, name);
+    for (var k in at) e.setAttribute(k, at[k]);
+    if (s !== undefined) e.textContent = s;
+    svg.appendChild(e);
+    return e;
+  }
+  /* a rectangle in units: left x, top y, width w, height v (y = 0 is the top of the side faces) */
+  function rect(x, y, w, v, c) {
+    el("rect", { x: M + x * U, y: M + (y + b) * U, width: w * U, height: v * U, fill: c.fill, stroke: c.edge, "stroke-width": 1.3 });
+  }
+  function text(x, y, s, color) {
+    if (s) el("text", { x: M + x * U, y: M + (y + b) * U, "text-anchor": "middle", "font-size": 24, fill: color }, s);
+  }
+  /* side faces: b, a, b, a */
+  rect(0, 0, b, h, opt.bh);
+  rect(b + a, 0, b, h, opt.bh);
+  rect(b, 0, a, h, opt.ah);
+  rect(2 * b + a, 0, a, h, opt.ah);
+  /* top and bottom, on the first a face */
+  rect(b, -b, a, b, opt.ab);
+  rect(b, h, a, b, opt.ab);
+  /* labels */
+  text(b + a / 2, -b - 10 / U, lbl.a, opt.textA);
+  el("text", { x: M - 8, y: M + (b + h / 2) * U + 8, "text-anchor": "end", "font-size": 24, fill: opt.textH }, lbl.h || "");
+  text(b + a + b / 2, h + 30 / U, lbl.b, opt.textB);
+  box.appendChild(svg);
+})();
+</script>
+</div>

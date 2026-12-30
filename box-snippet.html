@@ -1,0 +1,71 @@
+<div class="box3d" style="margin:10px auto;">
+<script>
+(function () {
+  /* ===== the box: length a (front edge), depth b (right edge), height h.
+     Formulas variables are fine: a: {a} ===== */
+  var dims = { a: 5, b: 6, h: 2 };
+
+  /* ===== the labels next to the edges; "" hides a label. Any text: "{a}", "x", "? ס״מ" ===== */
+  var lbl = { a: "5", b: "6", h: "2" };
+
+  /* ===== look: angles of the front and the depth edges (degrees), depth shortening, colours ===== */
+  var opt = { angA: -17, angB: 43, depth: 0.78, edge: "#8b3a1a", face: "#f2e4e0", text: "#b5603c", dashed: true };
+
+  /* ===== no need to change anything below ===== */
+  var box = document.currentScript.parentNode;
+  var U = 30, rad = Math.PI / 180;
+  var ux = Math.cos(opt.angA * rad) * U, uy = -Math.sin(opt.angA * rad) * U;
+  var vx = Math.cos(opt.angB * rad) * U * opt.depth, vy = -Math.sin(opt.angB * rad) * U * opt.depth;
+  function P(i, j, k) { return [i * dims.a * ux + j * dims.b * vx, i * dims.a * uy + j * dims.b * vy - k * dims.h * U]; }
+  /* the 8 corners: name = front/back (0/1 on b), left/right (0/1 on a), bottom/top (0/1 on h) */
+  var c = {};
+  [0, 1].forEach(function (i) { [0, 1].forEach(function (j) { [0, 1].forEach(function (k) { c["" + i + j + k] = P(i, j, k); }); }); });
+  var keys = Object.keys(c);
+  var xs = keys.map(function (k) { return c[k][0]; }), ys = keys.map(function (k) { return c[k][1]; });
+  var cx = (Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2, cy = (Math.min.apply(null, ys) + Math.max.apply(null, ys)) / 2;
+  var M = 34;
+  var x0 = Math.min.apply(null, xs) - M, y0 = Math.min.apply(null, ys) - M;
+  var W = Math.max.apply(null, xs) - Math.min.apply(null, xs) + 2 * M, H = Math.max.apply(null, ys) - Math.min.apply(null, ys) + 2 * M;
+  var NS = "http://www.w3.org/2000/svg";
+  var svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", x0 + " " + y0 + " " + W + " " + H);
+  svg.setAttribute("width", Math.round(W * 1.2));
+  svg.setAttribute("style", "max-width:100%;height:auto;display:block;margin:auto;");
+  svg.setAttribute("direction", "ltr");
+  svg.setAttribute("font-family", "Arial, Helvetica, sans-serif");
+  function el(name, a, s) {
+    var e = document.createElementNS(NS, name);
+    for (var k in a) e.setAttribute(k, a[k]);
+    if (s !== undefined) e.textContent = s;
+    svg.appendChild(e);
+    return e;
+  }
+  function pts(list) { return list.map(function (k) { return c[k][0] + "," + c[k][1]; }).join(" "); }
+  function edge(p, q, hidden) {
+    var a = { x1: c[p][0], y1: c[p][1], x2: c[q][0], y2: c[q][1], stroke: opt.edge, "stroke-width": 1.6, "stroke-linecap": "round" };
+    if (hidden) a["stroke-dasharray"] = "6 5";
+    el("line", a);
+  }
+  /* visible faces: front, right, top */
+  el("polygon", { points: pts(["000", "100", "101", "001"]), fill: opt.face, "fill-opacity": 0.75 });
+  el("polygon", { points: pts(["100", "110", "111", "101"]), fill: opt.face, "fill-opacity": 0.75 });
+  el("polygon", { points: pts(["001", "101", "111", "011"]), fill: opt.face, "fill-opacity": 0.5 });
+  /* hidden edges: the 3 edges from the back-left-bottom corner */
+  if (opt.dashed) { edge("010", "000", true); edge("010", "110", true); edge("010", "011", true); }
+  /* visible edges */
+  [["000", "100"], ["100", "110"], ["000", "001"], ["100", "101"], ["110", "111"],
+   ["001", "101"], ["101", "111"], ["111", "011"], ["011", "001"]].forEach(function (e) { edge(e[0], e[1], false); });
+  /* labels: beside the edge's middle, away from the box's centre */
+  function label(p, q, s) {
+    if (!s) return;
+    var mx = (c[p][0] + c[q][0]) / 2, my = (c[p][1] + c[q][1]) / 2;
+    var dx = mx - cx, dy = my - cy, n = Math.sqrt(dx * dx + dy * dy) || 1;
+    el("text", { x: mx + dx / n * 20, y: my + dy / n * 20 + 6, "text-anchor": "middle", "font-size": 18, fill: opt.text }, s);
+  }
+  label("000", "100", lbl.a);
+  label("100", "110", lbl.b);
+  label("000", "001", lbl.h);
+  box.appendChild(svg);
+})();
+</script>
+</div>

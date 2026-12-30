@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>BoxFigure - examples</title>
+</head>
+<body style="font-family:Arial,sans-serif;max-width:760px;margin:20px auto;">
+<h2>BoxFigure - examples (local copy)</h2>
+<p>Each example is written as it would be in a Moodle question, loading the local <code>box-figure.js</code>.
+In Moodle the src becomes the hosted address with <code>?v=1.0.0</code>.
+Language: <a href="?lang=he">עברית</a> | <a href="?lang=ar">العربية</a> | <a href="?lang=en">English</a></p>
+<script>
+/* only for this page: the language from the address, as Moodle sets it on html lang */
+(function () { var m = /lang=(he|ar|en)/.exec(location.search); if (m) document.documentElement.lang = m[1]; })();
+</script>
+
+<h3>1. The box with view controls</h3>
+<div id="box-1"></div>
+<script src="box-figure.js"></script>
+<script>
+BoxFigure.draw("box-1", { a: 5, b: 6, h: 2, controls: true });
+</script>
+
+<h3>2. The net</h3>
+<div id="net-1"></div>
+<script src="box-figure.js"></script>
+<script>
+BoxFigure.draw("net-1", { type: "net", a: 5, b: 3, h: 12 });
+</script>
+
+<h3>3. Box and net side by side in a table, the same colours</h3>
+<table style="width:100%;border-collapse:collapse;" border="1">
+  <tr>
+    <td style="width:50%;"><div id="box-2"></div></td>
+    <td><div id="net-2"></div></td>
+  </tr>
+</table>
+<script src="box-figure.js"></script>
+<script>
+BoxFigure.draw("box-2", { a: 5, b: 3, h: 12, colors: "pairs", controls: true, unit: 16 });
+BoxFigure.draw("net-2", { type: "net", a: 5, b: 3, h: 12, size: 300 });
+</script>
+
+<h3>4. Projections only, starting from the top view, height unknown</h3>
+<div id="box-3"></div>
+<script src="box-figure.js"></script>
+<script>
+BoxFigure.draw("box-3", { a: 4, b: 3, h: 6, labels: { h: "x" }, controls: true,
+  views: ["front", "side", "top"], view: "top" });
+</script>
+
+<h3>5. A static box after one turn, no hidden edges</h3>
+<div id="box-4"></div>
+<script src="box-figure.js"></script>
+<script>
+BoxFigure.draw("box-4", { a: 3, b: 3, h: 5, turns: "R", dashed: false });
+</script>
+</body>
+</html>
